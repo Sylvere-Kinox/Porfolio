@@ -1,34 +1,60 @@
-import Hero from './components/Hero';
-import About from './components/About';
+import { useEffect, useState } from 'react';
+import { Nav } from './components/Hero';
+import Universe from './components/space/Universe';
+import SkyCanvas from './components/space/SkyCanvas';
+import HorizontalWords from './components/HorizontalWords';
+import About, { Expertise } from './components/About';
 import Projects from './components/Projects';
-import SearchLab from './components/SearchLab';
+import Lab from './components/SearchLab';
 import Timeline from './components/Timeline';
 import Certifications from './components/Certifications';
 import { Journal, Community, Testimonial, Contact, ReviewBar } from './components/Sections';
-import { Marquee, WaxBand, ScrollProgress, CursorRing } from './components/ui';
-import { MARQUEE } from './data/content';
+import { Cursor, ScrollProgress, AwayTitle } from './components/ui';
+import { useSmoothScroll } from './hooks';
+import { PrefsProvider, usePrefs } from './i18n';
 
-export default function App() {
+function Site() {
+  const { t } = usePrefs();
+  const [ready, setReady] = useState(false);
+  useSmoothScroll();
+  // On laisse les polices arriver, puis on lance l'arrivée en vitesse lumière.
+  useEffect(() => {
+    let done = false;
+    const go = () => { if (!done) { done = true; setReady(true); } };
+    (document.fonts?.ready ?? Promise.resolve()).then(() => setTimeout(go, 150));
+    const id = setTimeout(go, 1500);
+    return () => clearTimeout(id);
+  }, []);
   return (
     <>
+      <SkyCanvas />
+      <Cursor />
       <ScrollProgress />
-      <CursorRing />
-      <Hero />
-      <Marquee items={MARQUEE} tone="sun" />
+      <AwayTitle text={t.meta.away} />
+      <Nav />
+      <Universe ready={ready} />
       <main>
+        <HorizontalWords />
         <About />
-        <WaxBand variant="a" />
+        <Expertise />
         <Projects />
-        <SearchLab />
-        <WaxBand variant="b" />
+        <Lab />
         <Timeline />
         <Certifications />
         <Journal />
         <Community />
         <Testimonial />
-        <Contact />
       </main>
-      <ReviewBar />   {/* à retirer avant la mise en ligne */}
+      <Contact />
+      <ReviewBar />
     </>
+  );
+}
+
+export default function App() {
+  return (
+    <PrefsProvider>
+      <Site />
+    </PrefsProvider>
   );
 }

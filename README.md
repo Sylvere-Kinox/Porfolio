@@ -1,6 +1,7 @@
 # Portfolio de Sylvère Kinox Kouffossi
 
-React 19 + Vite. Aucune bibliothèque d'animation : tout est en CSS et en hooks maison.
+React 19 + Vite. Une seule dépendance en plus de React : `react-icons` pour les icônes des outils.
+Aucune bibliothèque d'animation : tout est en CSS et en hooks maison.
 
 ## Lancer
 
@@ -13,13 +14,20 @@ npm run dev
 
 | Besoin | Fichier |
 | --- | --- |
-| Textes, projets, parcours, communautés | `src/data/content.js` |
+| Textes en français | `src/i18n/fr.js` |
+| Textes en anglais (même structure) | `src/i18n/en.js` |
 | Certifications (ajout, lien, image) | `src/data/certs.js` |
-| Couleurs, typographie, animations | `src/styles.css` (bloc `:root` en tête) |
+| Outils autour du portrait (icônes) | `INNER` et `OUTER` dans `src/components/Hero.jsx` |
+| Couleurs d'accent, fond clair | bloc `:root` et `[data-accent]` / `[data-mode]` en tête de `src/styles.css` |
 
 Un texte écrit `[entre crochets]` est à compléter : il s'affiche surligné et la barre
-« Brouillon » en bas de page les compte. Quand tout est rempli, retirer `<ReviewBar />`
-dans `src/App.jsx`.
+« Brouillon » en bas à droite les compte. Elle disparaît quand il n'en reste aucun.
+
+## Langue et couleurs
+
+Le visiteur choisit la langue (bouton EN / FR) et les couleurs (bouton « Couleurs » :
+5 accents, fond sombre ou clair) dans la barre du haut. Ses choix sont gardés dans son
+navigateur. Par défaut : français, sauf si le navigateur est réglé en anglais.
 
 ## Ajouter un certificat
 
@@ -31,7 +39,22 @@ dans `src/App.jsx`.
 
 ## Composants
 
-- `Hero` + `SwarmCanvas` : essaim particulaire (PSO) qui poursuit le pointeur.
-- `About`, `Projects` (+ `DaoDemo`, `SentinelleDemo`), `Timeline`, `Certifications` (galerie + visionneuse),
-  `Sections` (journal, communauté, recommandation, contact).
-- `ui.jsx` : briques réutilisables (`Reveal`, `Marquee`, `WaxBand`, `Seal`, `Magnetic`, `CursorRing`, `ScrollProgress`).
+Aucune bibliothèque d'animation ni de 3D : le ciel, la carte, le défilement fluide et
+les révélations sont écrits à la main.
+
+- `space/SkyCanvas.jsx` : le ciel en WebGL, fixé derrière tout le site. Nébuleuse en bruit
+  fractal, voie lactée, quatre couches d'étoiles à des profondeurs différentes (parallaxe).
+  Sans WebGL, un dégradé CSS prend le relais.
+- `space/Universe.jsx` : l'accueil. Arrivée en vitesse lumière, constellations (projets,
+  outils, étapes, communautés), survol qui allume les liens, clic qui fait voler la caméra
+  jusqu'à l'étoile et ouvre sa fiche, visite guidée, glisser pour se déplacer, zoom
+  (boutons, pincement ou Ctrl + molette), clavier (Tab, Entrée, Échap).
+- `space/view.js` : la caméra partagée entre le ciel et la carte.
+- `data/universe.js` : les étoiles, leurs textes en français et en anglais, leurs liens.
+  Pour ajouter une étoile : une entrée dans `NODES` (x, y, constellation, texte, section).
+- Le reste de la page : `About` (+ `Expertise`), `Projects` (+ démos), `SearchLab`, `Timeline`,
+  `Certifications`, `Sections` (journal, communauté, recommandation, contact).
+
+Couleurs : `--accent` et les blocs `[data-accent]` / `[data-mode]` en tête de `src/styles.css`.
+En mode clair, le contenu passe sur fond clair ; l'accueil reste de nuit.
+Les animations respectent le réglage « réduire les animations » du système.

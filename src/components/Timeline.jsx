@@ -1,43 +1,45 @@
-import { useRef, useState } from 'react';
-import { Reveal, T } from './ui';
-import { useScrollFrame } from '../hooks';
-import { TIMELINE } from '../data/content';
+import { useRef } from 'react';
+import { MaskTitle, Reveal, T } from './ui';
+import { useProgress } from '../hooks';
+import { usePrefs } from '../i18n';
 
+// Une ligne verticale se remplit au fil du défilement ; un point lumineux
+// marque l'endroit où l'on se trouve. Chaque étape s'allume quand le point l'atteint.
 export default function Timeline() {
-  const [open, setOpen] = useState(2);           // l'étape la plus récente et la plus dense est ouverte
-  const listRef = useRef(null), lineRef = useRef(null);
-
-  // Le trait se trace à mesure que la liste traverse l'écran.
-  useScrollFrame(() => {
-    const r = listRef.current?.getBoundingClientRect();
-    if (!r) return;
-    const p = Math.min(1, Math.max(0, (innerHeight * 0.6 - r.top) / r.height));
-    lineRef.current.style.transform = `scaleY(${p})`;
+  const { t, lang } = usePrefs();
+  const listRef = useRef(null);
+  useProgress(listRef, 'through', (p, el) => {
+    const r = el.getBoundingClientRect();
+    const q = Math.min(1, Math.max(0, (innerHeight * 0.55 - r.top) / r.height));
+    el.style.setProperty('--q', q.toFixed(4));
+    el.querySelectorAll('.tl-step').forEach((li) => li.classList.toggle('lit', q >= li.offsetTop / r.height));
   });
-
   return (
-    <section className="block tone-cream" id="parcours">
-      <div className="wrap">
-        <Reveal as="h2" className="display xl">Parcours</Reveal>
-        <ol className="timeline" ref={listRef}>
-          <li className="timeline-line" aria-hidden="true"><span ref={lineRef} /></li>
-          {TIMELINE.map((step, i) => {
-            const isOpen = open === i;
-            return (
-              <Reveal as="li" key={step.title} className={isOpen ? 'open' : ''} delay={60 * i}>
-                <span className="timeline-dot" aria-hidden="true">{i + 1}</span>
-                <button type="button" className="timeline-head" aria-expanded={isOpen} aria-controls={`step-${i}`} onClick={() => setOpen(isOpen ? -1 : i)}>
-                  <span className="timeline-title">{step.title}</span>
-                  <span className="timeline-when"><T>{step.when}</T></span>
-                  <span className="timeline-gist">{step.gist}</span>
-                  <span className="timeline-plus" aria-hidden="true" />
-                </button>
-                <div className="timeline-panel" id={`step-${i}`} hidden={!isOpen}>
-                  <ul>{step.items.map((it) => <li key={it}>{it}</li>)}</ul>
-                </div>
-              </Reveal>
-            );
-          })}
+    <section className="section timeline-section" id="parcours">
+      <div className="wrap tl-grid">
+        <div className="tl-side">
+          <MaskTitle key={lang} lines={t.ui.journeyTitle} className="display xl" />
+          <p className="lede">{t.ui.journeyLede}</p>
+        </div>
+        <ol className="tl" ref={listRef}>
+          <li className="tl-line" aria-hidden="true"><span /><i /></li>
+          {t.timeline.map((step) => (
+            <Reveal as="li" className="tl-step" key={step.title}>
+              <div className="tl-head">
+                <h3>{step.title}</h3>
+                <p className="tl-when"><T>{step.when}</T></p>
+              </div>
+              <p className="tl-gist">{step.gist}</p>
+              <ul className="tl-items">
+                {step.items.map((it) => (
+                  <li key={it.t}>
+                    <b>{it.t}</b>
+                    <span><T>{it.d}</T></span>
+                  </li>
+                ))}
+              </ul>
+            </Reveal>
+          ))}
         </ol>
       </div>
     </section>

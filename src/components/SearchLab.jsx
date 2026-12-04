@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Reveal } from './ui';
+import { MaskTitle } from './ui';
+import SwarmCanvas from './SwarmCanvas';
+import { usePrefs, cssVar } from '../i18n';
 import { useInView, useReducedMotion } from '../hooks';
 
 // Le labo : trois stratégies de recherche de chemin sur la même grille.
@@ -9,12 +11,16 @@ import { useInView, useReducedMotion } from '../hooks';
 //   Glouton  : h          (distance restante seulement)
 const COLS = 30, ROWS = 14, N = COLS * ROWS;
 const START = (ROWS >> 1) * COLS + 1, GOAL = (ROWS >> 1) * COLS + COLS - 2;
-const ALGOS = [
-  { key: 'astar', label: 'A*', note: 'Trouve le plus court chemin en se laissant guider par la distance restante.' },
-  { key: 'dijkstra', label: 'Dijkstra', note: 'Trouve aussi le plus court chemin, mais explore dans toutes les directions.' },
-  { key: 'greedy', label: 'Glouton', note: 'Fonce vers la cible. Rapide, sans garantie que le chemin soit le plus court.' },
-];
-const C = { bg: '#17124F', grid: 'rgba(255,246,229,.08)', wall: '#FFF6E5', seen: '#0B8F6C', front: '#35D6A4', path: '#FFC914', start: '#FF4B2B', goal: '#FF4B2B' };
+const ALGOS = ['astar', 'dijkstra', 'greedy'];
+// Couleurs lues dans le thème courant (accent et fond choisis par le visiteur).
+const rgba = (hex, a) => {
+  const h = hex.replace('#', ''); const n = parseInt(h.length === 3 ? h.replace(/./g, '$&$&') : h, 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
+};
+function palette() {
+  const text = cssVar('--text') || '#ECE8E1', accent = cssVar('--accent') || '#F2C14E';
+  return { bg: cssVar('--ink-2') || '#15141B', grid: rgba(text, 0.05), wall: rgba(text, 0.82), seen: rgba(text, 0.16), front: rgba(text, 0.5), path: accent, start: accent };
+}
 
 function solve(walls, algo) {
   const g = new Float32Array(N).fill(Infinity), prev = new Int32Array(N).fill(-1), closed = new Uint8Array(N);
@@ -53,7 +59,10 @@ function randomWalls() {
   return w;
 }
 
-export default function SearchLab() {
+/** Recherche de chemin sur une grille : A*, Dijkstra ou glouton. */
+function PathLab() {
+  const { t, accent, mode } = usePrefs();
+  const L = t.lab;
   const canvasRef = useRef(null);
   const walls = useRef(randomWalls());
   const run = useRef({ result: null, shown: 0, pathShown: 0, raf: 0 });
@@ -70,6 +79,7 @@ export default function SearchLab() {
     const w = cv.clientWidth, cell = w / COLS, hgt = cell * ROWS;
     if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(hgt * dpr); }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const C = palette();
     ctx.fillStyle = C.bg; ctx.fillRect(0, 0, w, hgt);
     const box = (i, color, inset = 1.5, round = 4) => {
       const x = (i % COLS) * cell, y = ((i / COLS) | 0) * cell;
@@ -84,7 +94,7 @@ export default function SearchLab() {
     for (const p of [START, GOAL]) {
       const x = (p % COLS + 0.5) * cell, y = (((p / COLS) | 0) + 0.5) * cell;
       ctx.fillStyle = C.start; ctx.beginPath(); ctx.arc(x, y, cell * 0.36, 0, 7); ctx.fill();
-      ctx.fillStyle = C.wall; ctx.beginPath(); ctx.arc(x, y, cell * (p === GOAL ? 0.16 : 0), 0, 7); ctx.fill();
+      ctx.fillStyle = C.bg; ctx.beginPath(); ctx.arc(x, y, cell * (p === GOAL ? 0.16 : 0), 0, 7); ctx.fill();
     }
   }, []);
 
@@ -112,6 +122,7 @@ export default function SearchLab() {
   // Premier passage à l'écran : une recherche se lance toute seule.
   useEffect(() => { if (inView) launch('astar'); }, [inView, launch]);
   useEffect(() => { draw(); addEventListener('resize', draw); return () => { removeEventListener('resize', draw); stop(); }; }, [draw, stop]);
+  useEffect(() => { requestAnimationFrame(draw); }, [accent, mode, draw]);   // redessiner quand les couleurs changent
 
   const cellAt = (e) => {
     const r = canvasRef.current.getBoundingClientRect(), cell = r.width / COLS;
@@ -131,32 +142,65 @@ export default function SearchLab() {
   };
   const onUp = () => { paint.current = null; };
   const choose = (key) => { setAlgo(key); launch(key); };
-  const current = ALGOS.find((a) => a.key === algo);
 
   return (
-    <section className="block tone-cream lab" id="labo" ref={ref}>
-      <div className="wrap">
-        <Reveal as="h2" className="display xl">Le labo</Reveal>
-        <p className="section-lede">Trois façons de chercher un chemin. Dessinez des murs sur la grille, changez d’algorithme et comparez le nombre de cases explorées.</p>
-        <div className="lab-bar">
-          <div className="filters" role="group" aria-label="Algorithme de recherche">
-            {ALGOS.map((a) => <button type="button" key={a.key} aria-pressed={algo === a.key} onClick={() => choose(a.key)}>{a.label}</button>)}
-          </div>
-          <div className="lab-actions">
-            <button type="button" className="btn btn-night" onClick={() => launch(algo)}>Relancer la recherche</button>
-            <button type="button" className="btn btn-line" onClick={() => { walls.current = randomWalls(); launch(algo); }}>Nouveau labyrinthe</button>
-            <button type="button" className="btn btn-line" onClick={() => { walls.current = new Uint8Array(N); clearRun(); }}>Effacer les murs</button>
-          </div>
+    <div className="lab-panel" ref={ref}>
+      <p className="lab-sub">{L.pathLede}</p>
+      <div className="lab-bar">
+        <div className="filters" role="group" aria-label={L.algoGroup}>
+          {ALGOS.map((k) => <button type="button" key={k} aria-pressed={algo === k} onClick={() => choose(k)}>{L.algos[k].label}</button>)}
         </div>
-        <canvas
-          ref={canvasRef} className="lab-grid" role="img"
-          aria-label="Grille de recherche de chemin. Cliquez ou glissez pour dessiner des murs."
-          onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
-        />
-        <div className="lab-stats" aria-live="polite">
-          <p><b>{stats.explored}</b><span>cases explorées</span></p>
-          <p><b>{stats.state === 'none' ? '0' : stats.length}</b><span>{stats.state === 'none' ? 'aucun chemin possible' : 'pas jusqu’à la cible'}</span></p>
-          <p className="lab-note"><b>{current.label}</b><span>{current.note}</span></p>
+        <div className="lab-actions">
+          <button type="button" className="btn btn-accent" onClick={() => launch(algo)}>{L.rerun}</button>
+          <button type="button" className="btn btn-ghost" onClick={() => { walls.current = randomWalls(); launch(algo); }}>{L.maze}</button>
+          <button type="button" className="btn btn-ghost" onClick={() => { walls.current = new Uint8Array(N); clearRun(); }}>{L.clear}</button>
+        </div>
+      </div>
+      <canvas
+        ref={canvasRef} className="lab-grid" role="img" data-cursor={t.ui.cursor.draw}
+        aria-label={L.gridAria}
+        onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
+      />
+      <div className="lab-stats" aria-live="polite">
+        <p><b>{stats.explored}</b><span>{L.explored}</span></p>
+        <p><b>{stats.state === 'none' ? '0' : stats.length}</b><span>{stats.state === 'none' ? L.noPath : L.steps}</span></p>
+        <p className="lab-note"><b>{L.algos[algo].label}</b><span>{L.algos[algo].note}</span></p>
+      </div>
+    </div>
+  );
+}
+
+/** Essaim particulaire : la cible est le pointeur du visiteur. */
+function SwarmLab() {
+  const { t } = usePrefs();
+  return (
+    <div className="lab-panel">
+      <p className="lab-sub">{t.lab.swarmLede}</p>
+      <div className="lab-swarm" data-cursor="">
+        <SwarmCanvas />
+      </div>
+      <p className="lab-formula">{t.lab.swarmFormula}</p>
+    </div>
+  );
+}
+
+export default function Lab() {
+  const { t, lang } = usePrefs();
+  const [tab, setTab] = useState('path');
+  return (
+    <section className="section lab" id="labo">
+      <div className="wrap">
+        <MaskTitle key={lang} lines={[t.lab.title]} className="display xl" />
+        <p className="lede">{t.lab.lede}</p>
+        <div className="lab-tabs" role="tablist" aria-label={t.lab.title}>
+          {['path', 'swarm'].map((k) => (
+            <button type="button" role="tab" key={k} id={`tab-${k}`} aria-selected={tab === k} aria-controls={`panel-${k}`} onClick={() => setTab(k)}>
+              {t.lab.tabs[k]}
+            </button>
+          ))}
+        </div>
+        <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
+          {tab === 'path' ? <PathLab /> : <SwarmLab />}
         </div>
       </div>
     </section>

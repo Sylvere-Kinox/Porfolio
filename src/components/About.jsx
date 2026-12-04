@@ -1,26 +1,50 @@
-import { Reveal, Seal } from './ui';
-import { ABOUT, PROFILE } from '../data/content';
+import { useRef } from 'react';
+import { MaskTitle, ScrollWords, Reveal } from './ui';
+import { useProgress } from '../hooks';
+import { usePrefs } from '../i18n';
 import { PHOTO } from '../data/assets';
 
 export default function About() {
+  const photoRef = useRef(null);
+  useProgress(photoRef, 'enter');                     // --p ouvre le cadre de la photo
+  const { t, lang } = usePrefs();
+  const ABOUT = t.about;
+  const [lead, ...rest] = ABOUT.paragraphs;
   return (
-    <section className="block tone-cream" id="a-propos">
-      <div className="wrap about">
-        <Reveal className="about-photo">
-          <img src={PHOTO} alt="Portrait de Sylvère Kinox Kouffossi" width="420" height="560" />
-          <Seal text={ABOUT.seal} />
-        </Reveal>
+    <section className="section about" id="a-propos">
+      <div className="wrap about-grid">
+        <div className="about-photo" ref={photoRef} data-cursor="">
+          <img src={PHOTO} alt={t.profile.photoAlt} width="480" height="640" />
+        </div>
         <div className="about-text">
-          <Reveal as="h2" className="display">{ABOUT.title}</Reveal>
-          {ABOUT.paragraphs.map((p, i) => <Reveal as="p" delay={80 * (i + 1)} key={i}>{p}</Reveal>)}
-          <ul className="stickers">
-            {ABOUT.stickers.map((s, i) => (
-              <Reveal as="li" delay={100 * i} key={s.text} className={`sticker tone-${s.tone}`} style={{ '--tilt': `${s.tilt}deg`, '--d': `${100 * i}ms` }}>
-                {s.text}
-              </Reveal>
-            ))}
-          </ul>
-          <p className="about-school">{PROFILE.school}</p>
+          <MaskTitle key={lang} lines={[ABOUT.title]} className="display" />
+          <ScrollWords key={lang} text={lead} className="about-lead" />
+          {rest.map((p, i) => <Reveal as="p" delay={60 * i} key={i}>{p}</Reveal>)}
+          <dl className="facts">
+            {ABOUT.facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+          </dl>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** Ce que je fais : trois domaines qui s'ouvrent au survol (ou au toucher). */
+export function Expertise() {
+  const { t, lang } = usePrefs();
+  return (
+    <section className="section expertise" aria-label={t.ui.expertiseTitle.join(' ')}>
+      <div className="wrap">
+        <MaskTitle key={lang} lines={t.ui.expertiseTitle} className="display xl" />
+        <div className="xp-grid">
+          {t.expertise.map((x, i) => (
+            <Reveal as="article" className="xp" delay={80 * i} key={x.title} tabIndex={0} data-cursor="">
+              <svg className="xp-dash" aria-hidden="true"><rect x="1" y="1" rx="18" /></svg>
+              <h3>{x.title}</h3>
+              <p>{x.text}</p>
+              <ul className="tags">{x.tags.map((t) => <li key={t}>{t}</li>)}</ul>
+            </Reveal>
+          ))}
         </div>
       </div>
     </section>
